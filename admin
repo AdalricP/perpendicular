@@ -1,0 +1,35 @@
+#!/bin/bash
+# admin - Launch admin agent in tmux session
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$SCRIPT_DIR" || exit 1
+
+SESSION_NAME="perpendicular-admin"
+
+# Check if tmux session exists
+if tmux -L perpendicular has-session -t "$SESSION_NAME" 2>/dev/null; then
+    echo "Admin session '$SESSION_NAME' already exists. Attaching..."
+    tmux -L perpendicular attach-session -t "$SESSION_NAME"
+    exit 0
+fi
+
+# Create admin session
+echo "Starting Perpendicular Admin Agent..."
+
+tmux -L perpendicular -f "$SCRIPT_DIR/src/tmux.conf" new-session -s "$SESSION_NAME" -d -n admin
+tmux -L perpendicular send-keys -t "$SESSION_NAME" "cd '$SCRIPT_DIR' && ./perp admin" Enter
+
+echo "Admin agent launched in tmux session: $SESSION_NAME"
+echo ""
+echo "To attach: tmux -L perpendicular attach -t $SESSION_NAME"
+echo ""
+echo "Admin commands (from within session):"
+echo "  spawn_agent <type>    - Spawn a new agent (worker|memory|monitor)"
+echo "  list_agents           - List all active agents"
+echo "  send_message <id>     - Send message to agent"
+echo ""
+echo "To spawn a worker agent manually:"
+echo "  tmux -L perpendicular new-window -n worker -t $SESSION_NAME './perp worker'"
+
+# Attach to the session
+tmux -L perpendicular attach-session -t "$SESSION_NAME"

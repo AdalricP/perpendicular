@@ -1,0 +1,63 @@
+#!/bin/bash
+# Test runner for all Perpendicular tests
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+TESTS_RUN=0
+TESTS_PASSED=0
+TESTS_FAILED=0
+
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+BLUE='\033[0;34m'
+NC='\033[0m'
+
+echo -e "${BLUE}==================================="
+echo "Perpendicular Test Suite"
+echo "===================================${NC}"
+echo ""
+
+# Check if bats is available for more advanced testing
+if command -v bats &> /dev/null; then
+    echo -e "${GREEN}Found bats test runner${NC}"
+    USE_BATS=true
+else
+    echo -e "${YELLOW}bats not found, using bash tests${NC}"
+    USE_BATS=false
+fi
+
+# Run all test files
+for test_file in "$SCRIPT_DIR"/test_*.sh; do
+    if [ -f "$test_file" ]; then
+        echo ""
+        echo -e "${BLUE}Running: $(basename "$test_file")${NC}"
+        echo "-----------------------------------"
+
+        if bash "$test_file"; then
+            TESTS_RUN=$((TESTS_RUN + 1))
+            TESTS_PASSED=$((TESTS_PASSED + 1))
+        else
+            TESTS_RUN=$((TESTS_RUN + 1))
+            TESTS_FAILED=$((TESTS_FAILED + 1))
+        fi
+    fi
+done
+
+echo ""
+echo -e "${BLUE}===================================${NC}"
+echo "Summary:"
+echo "  Test Suites: $TESTS_RUN"
+echo -e "  ${GREEN}Passed:${NC} $TESTS_PASSED"
+echo -e "  ${RED}Failed:${NC} $TESTS_FAILED"
+echo -e "${BLUE}===================================${NC}"
+
+if [ $TESTS_FAILED -gt 0 ]; then
+    echo ""
+    echo -e "${RED}Some tests failed!${NC}"
+    exit 1
+fi
+
+echo ""
+echo -e "${GREEN}All tests passed!${NC}"
+exit 0

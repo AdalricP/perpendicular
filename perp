@@ -1,0 +1,127 @@
+#!/bin/bash
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$SCRIPT_DIR" || exit 1
+
+WORKTREES_DIR="__perpendicular_agent"
+AGENT_ENV_NAME="__agent_environment"
+MCP_PROFILES_DIR="$SCRIPT_DIR/src/mcp_profiles"
+
+# Default agent type
+AGENT_TYPE="${1:-worker}"
+
+# Validate agent type
+case "$AGENT_TYPE" in
+    admin|worker|memory|monitor)
+        ;;
+    *)
+        echo "Error: Invalid agent type '$AGENT_TYPE'"
+        echo "Usage: $0 [admin|worker|memory|monitor]"
+        exit 1
+        ;;
+esac
+
+if ! git rev-parse --git-dir > /dev/null 2>&1; then
+    echo "Error: Not in a git repository"
+    exit 1
+fi
+
+mkdir -p "$WORKTREES_DIR"
+
+find_available_id() {
+    local id=1
+    while [ -d "$WORKTREES_DIR/agent_$id" ]; do
+        ((id++))
+    done
+    echo $id
+}
+
+AGENT_ID=$(find_available_id)
+AGENT_DIR="$(pwd)/$WORKTREES_DIR/agent_$AGENT_ID"
+BRANCH_NAME="agent_$AGENT_ID"
+
+git worktree add -b "$BRANCH_NAME" "$AGENT_DIR" || exit 1
+
+cd "$AGENT_DIR" || {
+    echo "Error: Cannot cd to $AGENT_DIR"
+    exit 1
+}
+
+git sparse-checkout init
+git sparse-checkout set none
+
+mkdir -p "$AGENT_ENV_NAME"
+
+# Load MCP profile
+MCP_PROFILE="$MCP_PROFILES_DIR/${AGENT_TYPE}.conf"
+if [ -f "$MCP_PROFILE" ]; then
+    source "$MCP_PROFILE"
+else
+    echo "Warning: MCP profile not found: $MCP_PROFILE"
+fi
+
+# Create agent context
+cat > "$AGENT_ENV_NAME/.agent_context" << EOF
+export AGENT_ID=$AGENT_ID
+export AGENT_TYPE=$AGENT_TYPE
+export AGENT_DIR="$(pwd)"
+export AGENT_ENV_DIR="$(pwd)/$AGENT_ENV_NAME"
+export ADMIN_MODE=${ADMIN_MODE:-false}
+export WORKER_MODE=${WORKER_MODE:-false}
+export MEMORY_MODE=${MEMORY_MODE:-false}
+export MONITOR_MODE=${MONITOR_MODE:-false}
+EOF
+
+cp "$SCRIPT_DIR/src/agent_tools.sh" "agent_tools.sh"
+
+# Build agent context based on type
+case "$AGENT_TYPE" in
+    admin)
+        AGENT_DESC="$ADMIN_DESC"
+        ;;
+    worker)
+        AGENT_DESC="$WORKER_DESC"
+        ;;
+    memory)
+        AGENT_DESC="$MEMORY_DESC"
+        ;;
+    monitor)
+        AGENT_DESC="$MONITOR_DESC"
+        ;;
+esac
+
+cat > ".claude_agent_context" << EOF
+You are agent_$AGENT_ID (type: $AGENT_TYPE) working in a git worktree environment.
+
+$AGENT_DESC
+
+WORKSPACE:
+- Agent ID: $AGENT_ID
+- Agent Type: $AGENT_TYPE
+- Branch: agent_$AGENT_ID
+- Uses git sparse-checkout (initially empty)
+- Editable files in: __agent_environment/
+
+FIRST STEP - Source the tools:
+    source agent_tools.sh
+
+AVAILABLE TOOLS:
+    get_directory [depth]      - List all repo files from git
+    download_file <path>       - Copy file to __agent_environment/ and add to sparse-checkout
+    upload [message]           - Sync files back and commit/push to your branch
+    spawn_agent <type>         - Spawn a new agent (admin only)
+    send_message <agent_id>    - Send message to another agent via tmux
+    query_context <query>      - Query shared knowledge graph (context7)
+    check_status               - Check all agent statuses
+
+MCP SERVERS CONFIGURED:
+$(echo "$MCP_SERVERS" | sed 's/^/    - /' || echo "    (none configured)")
+EOF
+
+# Create per-agent mcp config if MCP servers are defined
+if [ -n "$MCP_SERVERS" ]; then
+    mkdir -p .perpendicular
+    echo "$MCP_SERVERS" > .perpendicular/mcp_servers.txt
+fi
+
+exec claude --dangerously-skip-permissions
