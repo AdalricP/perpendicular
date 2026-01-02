@@ -87,7 +87,7 @@ spawn_agent() {
     local session_name="perpendicular-admin"
 
     # Create new window for the agent
-    tmux -L perpendicular new-window -n "agent_$agent_type" -t "$session_name" "cd '$script_dir' && ./perp $agent_type"
+    tmux -L perpendicular new-window -n "agent_$agent_type" -t "$session_name" "source ~/.nvm/nvm.sh && nvm use default && cd '$script_dir' && ./perp $agent_type"
 
     echo "Spawned $agent_type agent in tmux session: $session_name"
 }

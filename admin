@@ -6,30 +6,22 @@ cd "$SCRIPT_DIR" || exit 1
 
 SESSION_NAME="perpendicular-admin"
 
-# Check if tmux session exists
+# Kill existing session if it exists
 if tmux -L perpendicular has-session -t "$SESSION_NAME" 2>/dev/null; then
-    echo "Admin session '$SESSION_NAME' already exists. Attaching..."
-    tmux -L perpendicular attach-session -t "$SESSION_NAME"
-    exit 0
+    tmux -L perpendicular kill-session -t "$SESSION_NAME"
 fi
 
-# Create admin session
+# Clean up old worktrees and branches
+rm -rf "$SCRIPT_DIR/__perpendicular_agent"
+git worktree prune 2>/dev/null || true
+# Delete all agent_* branches (dynamic, handles any number)
+git branch | grep '[a]gent_[0-9]' | while read branch; do git branch -D "$branch" 2>/dev/null; done
+
 echo "Starting Perpendicular Admin Agent..."
 
+# Create new session and run perp
 tmux -L perpendicular -f "$SCRIPT_DIR/src/tmux.conf" new-session -s "$SESSION_NAME" -d -n admin
-tmux -L perpendicular send-keys -t "$SESSION_NAME" "cd '$SCRIPT_DIR' && ./perp admin" Enter
-
-echo "Admin agent launched in tmux session: $SESSION_NAME"
-echo ""
-echo "To attach: tmux -L perpendicular attach -t $SESSION_NAME"
-echo ""
-echo "Admin commands (from within session):"
-echo "  spawn_agent <type>    - Spawn a new agent (worker|memory|monitor)"
-echo "  list_agents           - List all active agents"
-echo "  send_message <id>     - Send message to agent"
-echo ""
-echo "To spawn a worker agent manually:"
-echo "  tmux -L perpendicular new-window -n worker -t $SESSION_NAME './perp worker'"
+tmux -L perpendicular send-keys -t "$SESSION_NAME" "source ~/.nvm/nvm.sh && nvm use default && cd '$SCRIPT_DIR' && ./perp admin" Enter
 
 # Attach to the session
 tmux -L perpendicular attach-session -t "$SESSION_NAME"

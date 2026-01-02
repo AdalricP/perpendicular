@@ -30,8 +30,22 @@ mkdir -p "$WORKTREES_DIR"
 
 find_available_id() {
     local id=1
-    while [ -d "$WORKTREES_DIR/agent_$id" ]; do
-        ((id++))
+    while true; do
+        # Check if worktree directory exists AND branch still exists
+        if [ -d "$WORKTREES_DIR/agent_$id" ]; then
+            if git show-ref --verify --quiet "refs/heads/agent_$id" 2>/dev/null; then
+                # Both exist, agent is still active
+                ((id++))
+                continue
+            else
+                # Directory exists but branch is gone - orphaned, clean it up
+                rm -rf "$WORKTREES_DIR/agent_$id"
+                git worktree prune 2>/dev/null || true
+                break
+            fi
+        fi
+        # Directory doesn't exist, ID is available
+        break
     done
     echo $id
 }
@@ -47,8 +61,22 @@ cd "$AGENT_DIR" || {
     exit 1
 }
 
-git sparse-checkout init
-git sparse-checkout set none
+# Create symlink to .claude BEFORE sparse-checkout so it's not managed by git
+# Use absolute path to ensure it works
+if [ -d "$SCRIPT_DIR/.claude" ]; then
+    ln -sf "$SCRIPT_DIR/.claude" .claude
+fi
+
+# Set up sparse-checkout with useful files checked out by default
+# Find the actual gitdir (worktrees use .git file, not directory)
+GITDIR=$(git rev-parse --git-common-dir)
+# Write explicit sparse-checkout patterns
+cat > "$GITDIR/info/sparse-checkout" << 'EOF'
+.mcp.json
+README.md
+src/*
+EOF
+git read-tree -mu HEAD
 
 mkdir -p "$AGENT_ENV_NAME"
 
@@ -73,6 +101,15 @@ export MONITOR_MODE=${MONITOR_MODE:-false}
 EOF
 
 cp "$SCRIPT_DIR/src/agent_tools.sh" "agent_tools.sh"
+
+# Copy .env if exists and source it
+if [ -f "$SCRIPT_DIR/.env" ]; then
+    cp "$SCRIPT_DIR/.env" "."
+    # Source the .env file to load environment variables
+    set -a
+    source ./.env
+    set +a
+fi
 
 # Build agent context based on type
 case "$AGENT_TYPE" in
@@ -122,6 +159,16 @@ EOF
 if [ -n "$MCP_SERVERS" ]; then
     mkdir -p .perpendicular
     echo "$MCP_SERVERS" > .perpendicular/mcp_servers.txt
+fi
+
+# Check for Google API key (for Agent-MCP embeddings)
+if [ -z "$GOOGLE_API_KEY" ] && [ -z "$OPENAI_API_KEY" ]; then
+    echo ""
+    echo "⚠️  WARNING: Neither GOOGLE_API_KEY nor OPENAI_API_KEY is set!"
+    echo "   Agent-MCP knowledge graph requires embeddings."
+    echo "   Get a free Google API key at: https://makersuite.google.com/app/apikey"
+    echo "   Add it to your .env file: GOOGLE_API_KEY=your-key-here"
+    echo ""
 fi
 
 exec claude --dangerously-skip-permissions

@@ -4,9 +4,13 @@
       "command": "npx",
       "args": ["@upstash/context7-mcp"]
     },
-    "supabase": {
-      "command": "npx",
-      "args": ["-y", "@supabase/mcp-server"]
+    "agent-mcp": {
+      "command": "uv",
+      "args": ["run", "--directory", "/Users/aryan/Desktop/perpendicular/Agent-MCP", "-m", "agent_mcp.cli", "--port", "8080"],
+      "env": {
+        "GOOGLE_API_KEY": "",
+        "OPENAI_API_KEY": ""
+      }
     }
   }
 }

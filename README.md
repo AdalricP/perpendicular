@@ -24,10 +24,12 @@ perpendicular/
 ├── admin                 # Launch admin agent in tmux
 ├── perp <type>           # Spawn agent (admin|worker|memory|monitor)
 ├── perpendicular         # Launch tmux workspace
+├── .claude/              # Auto-loaded MCP configs for Claude Code
+├── .env.example          # Environment variables template
 ├── src/
 │   ├── agent_tools.sh    # Tools for agents (source this!)
 │   ├── tmux.conf         # Tmux configuration
-│   └── mcp_profiles/     # MCP configs per agent type
+│   └── mcp_profiles/     # Agent type descriptions (not MCP configs)
 │       ├── admin.conf
 │       ├── worker.conf
 │       ├── memory.conf
@@ -35,6 +37,32 @@ perpendicular/
 ├── tests/                # Unit tests
 └── __perpendicular_agent/ # Git worktrees (created at runtime)
 ```
+
+## Setup
+
+1. **Clone and navigate:**
+   ```bash
+   git clone <repo>
+   cd perpendicular
+   ```
+
+2. **Configure environment (optional, for full MCP features):**
+   ```bash
+   cp .env.example .env
+   # Edit .env with your Upstash/Supabase credentials
+   ```
+
+3. **Run tests to verify:**
+   ```bash
+   ./tests/run_tests
+   ```
+
+4. **Launch admin:**
+   ```bash
+   ./admin
+   ```
+
+MCP servers (Context7, Supabase) are auto-loaded from `.claude/mcp_servers.json`.
 
 ## Agent Types
 
@@ -64,32 +92,32 @@ Available tools:
 
 ## MCP Integration
 
-### Context7 (Upstash)
+MCP servers are **auto-configured** from `.claude/mcp_servers.json`. No manual setup needed!
 
-Shared knowledge graph for all agents. Query project context across sessions.
+### Included MCPs
 
-```bash
-# Add to Claude Code
-claude mcp add npx @upstash/context7-mcp
-```
+| MCP | Purpose |
+|-----|---------|
+| **Context7** | Shared knowledge graph for all agents |
+| **Supabase** | Database, file locking, task queues |
 
-### Supabase MCP
+### Optional: Agent-MCP
 
-Database, file locking, task queues for agent coordination.
-
-```bash
-# Add to Claude Code
-claude mcp add npx -y @supabase/mcp-server
-```
-
-### Agent-MCP
-
-Multi-agent orchestration, task management, conflict resolution.
+For advanced multi-agent orchestration (task management, conflict resolution):
 
 ```bash
-# Install
 uv venv && uv install
 uv run -m agent_mcp.cli --port 8080
+```
+
+Then add to `.claude/mcp_servers.json`:
+```json
+{
+  "agent-mcp": {
+    "command": "uv",
+    "args": ["run", "-m", "agent_mcp.cli", "--port", "8080"]
+  }
+}
 ```
 
 ## Inter-Agent Communication

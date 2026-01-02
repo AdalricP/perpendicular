@@ -1,0 +1,42 @@
+# Environment variables
+.env
+
+# Agent-MCP (local clone with modifications)
+Agent-MCP/
+
+# Perpendicular agent worktrees
+__perpendicular_agent/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.so
+*.egg
+*.egg-info/
+dist/
+build/
+venv/
+env/
+.venv/
+
+# Node
+node_modules/
+*.log
+npm-debug.log*
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Tux
+*.tmux*
